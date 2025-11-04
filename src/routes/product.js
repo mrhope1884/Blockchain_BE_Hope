@@ -156,26 +156,38 @@ router.get('/:id', authMiddleware, async (req, res) => {
 });
 
 // POST /api/products/verify/:hash - Verify sản phẩm (PUBLIC)
-router.post('/verify/:hash', async (req, res) => {
+router.post('/verify', async (req, res) => {
   try {
-    const { hash } = req.params;
-    const { location, ipAddress, deviceInfo } = req.body;
+    const { productHash, location, ipAddress, deviceInfo, productId } = req.body;
 
-    const product = await prisma.product.findUnique({ where: { productHash: hash } });
-    if (!product)
+    // BẮT BUỘC: Kiểm tra productHash
+    if (!productHash) {
+      return res.status(400).json({
+        isAuthentic: false,
+        message: 'Thiếu productHash trong request',
+      });
+    }
+
+    console.log('Verifying product hash:', productHash);
+
+    const product = await prisma.product.findUnique({
+      where: { productHash }
+    });
+
+    if (!product) {
       return res.status(404).json({
         isAuthentic: false,
-        message: 'Sản phẩm không tồn tại trong hệ thống',
+        message: 'Sản phẩm không tồn tại',
         status: 'NOT_FOUND'
       });
+    }
 
     let isAuthenticOnChain = false;
-
     if (contract) {
       try {
-        isAuthenticOnChain = await contract.isProductAuthentic(hash);
+        isAuthenticOnChain = await contract.isProductAuthentic(productHash);
         if (isAuthenticOnChain) {
-          const tx = await contract.verifyProduct(hash, location || 'Unknown');
+          const tx = await contract.verifyProduct(productHash, location || 'Unknown');
           await tx.wait();
         }
       } catch (ethError) {
@@ -186,9 +198,9 @@ router.post('/verify/:hash', async (req, res) => {
     await prisma.verification.create({
       data: {
         productId: product.id,
-        location,
-        ipAddress,
-        deviceInfo,
+        location: location || 'Unknown',
+        ipAddress: ipAddress || 'Unknown',
+        deviceInfo: deviceInfo || 'Unknown',
         isAuthentic: true
       }
     });
@@ -218,7 +230,34 @@ router.post('/verify/:hash', async (req, res) => {
     });
   } catch (error) {
     console.error('Verify product error:', error);
-    res.status(500).json({ message: 'Lỗi server', error: error.message });
+    res.status(500).json({ 
+      message: 'Lỗi server', 
+      error: error.message 
+    });
+  }
+});
+
+router.get('/hash/:hash', async (req, res) => {
+  try {
+    const { hash } = req.params;
+    const product = await prisma.product.findUnique({
+      where: { productHash: hash },
+      include: {
+        verifications: {
+          take: 10,
+          orderBy: { verifiedAt: 'desc' }
+        }
+      }
+    });
+
+    if (!product) {
+      return res.status(404).json({ message: 'Sản phẩm không tồn tại' });
+    }
+
+    res.json({ product });
+  } catch (error) {
+    console.error('Get by hash error:', error);
+    res.status(500).json({ message: 'Lỗi server' });
   }
 });
 

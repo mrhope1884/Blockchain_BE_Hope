@@ -84,7 +84,7 @@ app.listen(PORT, async () => {
   console.log('   GET    /api/auth/me');
   console.log('   POST   /api/products');
   console.log('   GET    /api/products');
-  console.log('   POST   /api/products/verify/:hash');
+  console.log('   POST   /api/products/verify');
   console.log('   GET    /api/stats');
   console.log('\n✨ Server ready!\n');
 });
