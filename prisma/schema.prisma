@@ -71,26 +71,25 @@ enum ProductStatus {
 
 model Verification {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  
-  productId   String   @db.ObjectId
-  product     Product  @relation(fields: [productId], references: [id])
-  
+
+  // Cho phép productId null để ghi log hàng giả
+  productId   String?  @db.ObjectId
+  product     Product? @relation(fields: [productId], references: [id])
+
   userId      String?  @db.ObjectId
   user        User?    @relation(fields: [userId], references: [id])
-  
-  // Verification data
-  txHash      String?  // Transaction hash của verify trên blockchain
-  location    String?  // Geo location
+
+  txHash      String?
+  location    String?
   ipAddress   String?
   deviceInfo  String?
-  
-  // Result
+
   isAuthentic Boolean
-  
   verifiedAt  DateTime @default(now())
-  
+
   @@map("verifications")
 }
+
 
 model SystemConfig {
   id              String   @id @default(auto()) @map("_id") @db.ObjectId

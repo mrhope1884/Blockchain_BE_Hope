@@ -17,14 +17,15 @@ app.use(express.json());
 
 // Import routes (ESM style)
 import authRoutes from './src/routes/auth.js';
-import productRoutes from './src/routes/product.js';
+import productRoutes from './src/routes/product.routes.js';
 import statsRoutes from './src/routes/stats.js';
+import chartRoutes from './src/routes/chart.js'
 
 // Use routes
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/stats', statsRoutes);
-
+app.use('/api/chart',chartRoutes)
 // Health check
 app.get('/api/health', (req, res) => {
   res.json({

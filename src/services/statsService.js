@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { StatsResponse } from '../dto/stats.dto.js';
+import { StatsResponseDTO } from '../dto/stats.dto.js';
 
 const prisma = new PrismaClient();
 
@@ -9,53 +9,49 @@ export const getDashboardStats = async () => {
 
   const [
     totalProducts,
-    totalVerifications,
-    totalUsers,
+    totalAuthentic,
     totalFake,
+    totalUsers,
     todayVerifications
   ] = await Promise.all([
     prisma.product.count(),
     prisma.verification.count({ where: { isAuthentic: true } }),
-    prisma.user.count(),
     prisma.verification.count({ where: { isAuthentic: false } }),
-    prisma.verification.count({
-      where: {
-        verifiedAt: { gte: todayStart }
-      }
-    })
+    prisma.user.count(),
+    prisma.verification.count({ where: { verifiedAt: { gte: todayStart } } })
   ]);
 
-  const authenticityRate = totalVerifications > 0
-    ? ((totalVerifications / (totalVerifications + totalFake)) * 100).toFixed(1)
-    : 100;
+  const authenticityRate =
+    totalAuthentic + totalFake > 0
+      ? ((totalAuthentic / (totalAuthentic + totalFake)) * 100).toFixed(1)
+      : 100;
 
-    const recentVerifications = await prisma.verification.findMany({
-    take: 5,
+  const recentVerificationsRaw = await prisma.verification.findMany({
+    take: 10,
     orderBy: { verifiedAt: 'desc' },
-    include: {
-      product: {
-        select: {
-          name: true,
-          batchNumber: true
-        }
-      }
-    }
-  }).then(items => items.map(v => ({
-    id: v.id,
-    productName: v.product.name,
-    batchNumber: v.product.batchNumber,
-    location: v.location,
-    deviceInfo: v.deviceInfo,
-    verifiedAt: v.verifiedAt
-  })));
+    include: { product: { select: { name: true, batchNumber: true } } }
+  });
 
-  return new StatsResponse({
+  const recentVerifications = recentVerificationsRaw.map(v => ({
+    id: v.id,
+    productName: v.product?.name || '⚠️ QR không hợp lệ',
+    batchNumber: v.product?.batchNumber || 'N/A',
+    location: v.location || 'Unknown',
+    deviceInfo: v.deviceInfo,
+    verifiedAt: v.verifiedAt,
+    isAuthentic: v.isAuthentic
+  }));
+
+  const dto = new StatsResponseDTO({
     totalProducts,
-    totalVerifications,
-    totalUsers,
+    totalVerifications: totalAuthentic + totalFake,
+    totalAuthentic,
     totalFake,
+    totalUsers,
     authenticityRate: `${authenticityRate}%`,
     todayVerifications,
     recentVerifications
   });
+
+  return dto;
 };
