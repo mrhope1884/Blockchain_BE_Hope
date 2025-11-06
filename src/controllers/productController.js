@@ -19,9 +19,20 @@ export const createProduct = async (req, res) => {
 export const getProducts = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
+    const limit = parseInt(req.query.limit) || 6;
+    const search = req.query.search || '';
     const skip = (page - 1) * limit;
 
+    const where = search ?{
+      OR: [
+        { name: { contains: search, mode: 'insensitive' } },
+        { manufacturer: { contains: search, mode: 'insensitive' } },
+        { batchNumber: { contains: search, mode: 'insensitive' } }
+      ]
+    }:{};
+     if (req.user.role === 'USER') {
+      where.createdById = req.user.id;
+    }
     const [products, total] = await Promise.all([
       prisma.product.findMany({
         where: { createdById: req.user.id },
@@ -44,16 +55,33 @@ export const getProducts = async (req, res) => {
 };
 
 // Lấy theo ID
+// Trong hàm getProductById
 export const getProductById = async (req, res) => {
   try {
     const product = await prisma.product.findUnique({
       where: { id: req.params.id },
-      include: { verifications: { take: 5, orderBy: { verifiedAt: 'desc' } } }
+      include: { 
+        verifications: { 
+          take: 50, // ✅ Tăng lên để lấy đủ
+          orderBy: { verifiedAt: 'desc' } 
+        },
+        createdBy: {
+          select: {
+            email: true,
+            fullName: true
+          }
+        }
+      }
     });
-    if (!product) return res.status(404).json({ message: 'Không tìm thấy' });
+    
+    if (!product) {
+      return res.status(404).json({ message: 'Không tìm thấy sản phẩm' });
+    }
+    
     res.json({ product });
   } catch (error) {
- res.status(500).json({ message: 'Lỗi server' });
+    console.error('Get product error:', error);
+    res.status(500).json({ message: 'Lỗi server', error: error.message });
   }
 };
 
